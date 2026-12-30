@@ -3,17 +3,17 @@ import os
 import sys
 
 import argparse
-from PyQt5.QtDBus import QDBusConnection, QDBusMessage
-from PyQt5.QtGui import QIcon, QPixmap
+from PyQt6.QtDBus import QDBusConnection, QDBusMessage
+from PyQt6.QtGui import QIcon, QPixmap
 from json import JSONDecodeError
 from multiprocessing import Lock
 
 import json
 import subprocess
 # noinspection PyUnresolvedReferences
-from PyQt5 import QtCore, QtGui
-from PyQt5.QtCore import QSize, pyqtSlot, QThread, pyqtSignal  # QDateTime
-from PyQt5.QtWidgets import QApplication, QWidget, QPushButton, QDesktopWidget, QMainWindow, QGridLayout, QLabel, \
+from PyQt6 import QtCore, QtGui
+from PyQt6.QtCore import QSize, pyqtSlot, QThread, pyqtSignal  # QDateTime
+from PyQt6.QtWidgets import QApplication, QWidget, QPushButton, QMainWindow, QGridLayout, QLabel, \
 	QHBoxLayout, QVBoxLayout, QListWidget, QListWidgetItem, QFileDialog, QMessageBox, QProgressBar
 from dataclasses import dataclass, field
 from typing import List, BinaryIO
@@ -116,7 +116,7 @@ class DriveList(QListWidget):
 	def set_toasting(self, item: QListWidgetItem):
 		with self.toasting_lock:
 			drive = item.text()
-			item.setFlags(item.flags() & ~QtCore.Qt.ItemIsEnabled)  # ~QtCore.Qt.ItemIsSelectable is redundant
+			item.setFlags(item.flags() & ~QtCore.Qt.ItemFlag.ItemIsEnabled)  # ~QtCore.Qt.ItemFlag.ItemIsSelectable is redundant
 			self.toasting[drive] = item
 
 	def unset_toasting(self, device: str):
@@ -124,13 +124,13 @@ class DriveList(QListWidget):
 			try:
 				item = self.toasting[device]
 				del self.toasting[device]
-				item.setFlags(item.flags() | QtCore.Qt.ItemIsEnabled)
+				item.setFlags(item.flags() | QtCore.Qt.ItemFlag.ItemIsEnabled)
 			except KeyError:
 				pass
 
 	@staticmethod
 	def is_toasting(item: DriveListItem) -> bool:
-		return not (item.flags() & QtCore.Qt.ItemIsEnabled)
+		return not (item.flags() & QtCore.Qt.ItemFlag.ItemIsEnabled)
 
 	@staticmethod
 	def pretty_size(ugly_size: str) -> str:
@@ -291,12 +291,12 @@ class Toaster(QMainWindow):
 		# refresh_btn = make_button('Refresh', self.refresh_clicked)
 
 		# Distro selector
-		central.addWidget(self.distro_widget, 1, QtCore.Qt.AlignTop)
+		central.addWidget(self.distro_widget, 1, QtCore.Qt.AlignmentFlag.AlignTop)
 		central.addStretch()
 
 		# Label and selection area
-		central.addWidget(QLabel('Flash drive'), 0, QtCore.Qt.AlignLeft)
-		central.addWidget(self.drives_list, 0, QtCore.Qt.AlignBottom)
+		central.addWidget(QLabel('Flash drive'), 0, QtCore.Qt.AlignmentFlag.AlignLeft)
+		central.addWidget(self.drives_list, 0, QtCore.Qt.AlignmentFlag.AlignBottom)
 
 		# Button area
 		# noinspection PyArgumentList
@@ -315,7 +315,7 @@ class Toaster(QMainWindow):
 		# noinspection PyArgumentList
 		progress_widget = QWidget()
 		progress_widget.setLayout(self.progress_area)
-		central.addWidget(progress_widget, 0, QtCore.Qt.AlignBottom)
+		central.addWidget(progress_widget, 0, QtCore.Qt.AlignmentFlag.AlignBottom)
 
 		# Again, valid arguments that PyCharm doesn't understand
 		# noinspection PyArgumentList
@@ -329,8 +329,10 @@ class Toaster(QMainWindow):
 
 	def center(self):
 		main_window = self.frameGeometry()
-		main_window.moveCenter(QDesktopWidget().availableGeometry().center())
-		self.move(main_window.topLeft())
+		screen = QApplication.primaryScreen()
+		if screen is not None:
+			main_window.moveCenter(screen.availableGeometry().center())
+			self.move(main_window.topLeft())
 
 	def set_status(self, status: str):
 		self.status_bar.showMessage(status)
@@ -339,9 +341,9 @@ class Toaster(QMainWindow):
 		selected: DriveListItem = self.drives_list.currentItem()
 		if selected is None or self.drives_list.is_toasting(selected):
 			msg_box = QMessageBox(self)
-			msg_box.setIcon(QMessageBox.Warning)
+			msg_box.setIcon(QMessageBox.Icon.Warning)
 			msg_box.setText('Select a flash drive to toast')
-			msg_box.setStandardButtons(QMessageBox.Ok)
+			msg_box.setStandardButtons(QMessageBox.StandardButton.Ok)
 			msg_box.exec()
 		else:
 			self.try_start_thread(selected)
@@ -353,7 +355,7 @@ class Toaster(QMainWindow):
 
 		# Create progress bar
 		progress_bar = QProgressBar()
-		self.progress_area.addWidget(progress_bar, 0, QtCore.Qt.AlignTop)
+		self.progress_area.addWidget(progress_bar, 0, QtCore.Qt.AlignmentFlag.AlignTop)
 
 		# Wrap parameters in a data class
 		params = ToastThreadParams(selected.devstring, selected.devpath, self.distro_widget.get_current(),
@@ -393,19 +395,19 @@ class Toaster(QMainWindow):
 	@pyqtSlot(str, int, str, name='toaster_finished')
 	def toaster_finished(self, devstring: str, return_code_like_its_1984: int, strerror: str):
 		msg_box = QMessageBox(self)
-		msg_box.setStandardButtons(QMessageBox.Ok)
+		msg_box.setStandardButtons(QMessageBox.StandardButton.Ok)
 
-		if return_code_like_its_1984 is 0:
-			msg_box.setIcon(QMessageBox.Information)
+		if return_code_like_its_1984 == 0:
+			msg_box.setIcon(QMessageBox.Icon.Information)
 			# Probably useless, but still...
 			if devstring in self.parameters:
 				subprocess.call(['sudo', 'eject', self.parameters[devstring].dev_path])
 			msg_box.setText("Done toasting! Remove " + devstring)
-		elif return_code_like_its_1984 is 1:
-			msg_box.setIcon(3)  # Apparently QMessageBox.Critical doesn't exist even though it should, but it's number 3
+		elif return_code_like_its_1984 == 1:
+			msg_box.setIcon(QMessageBox.Icon.Critical)
 			msg_box.setText(f'Cannot open file: {strerror}')
 		else:
-			msg_box.setIcon(3)
+			msg_box.setIcon(QMessageBox.Icon.Critical)
 			msg_box.setText(f'Fatal error: {strerror}')
 
 		# It should always be there, buuuut...
@@ -464,12 +466,12 @@ class DistroList(QWidget):
 
 		# Icon
 		self.icon_widget = QLabel(self)
-		self.icon_widget.setAlignment(QtCore.Qt.AlignCenter)
+		self.icon_widget.setAlignment(QtCore.Qt.AlignmentFlag.AlignCenter)
 		# noinspection PyArgumentList
 		grid.addWidget(self.icon_widget, 1, 0, 1, 3)
 
 		self.title_widget = QLabel(self)
-		self.title_widget.setAlignment(QtCore.Qt.AlignCenter)
+		self.title_widget.setAlignment(QtCore.Qt.AlignmentFlag.AlignCenter)
 		# noinspection PyArgumentList
 		grid.addWidget(self.title_widget, 2, 1)
 
@@ -552,4 +554,4 @@ class ToastThread(QThread):
 if __name__ == '__main__':
 	app = QApplication(sys.argv)
 	ex = Toaster(app.arguments())
-	sys.exit(app.exec_())
+	sys.exit(app.exec())
