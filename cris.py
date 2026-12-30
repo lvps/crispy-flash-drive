@@ -194,7 +194,7 @@ class ToastThreadParams:
 class Toaster(QMainWindow):
 
 	# Only works if placed HERE
-	started_signal = pyqtSignal(str, int)
+	started_signal = pyqtSignal(str, 'qint64')
 	progress_signal = pyqtSignal(str)
 	finished_signal = pyqtSignal(str, int, str)
 
@@ -367,20 +367,28 @@ class Toaster(QMainWindow):
 		self.finished_signal.connect(self.toaster_finished)
 		thread.start()
 
-	@pyqtSlot(str, int, name='toaster_signaled')
+	@pyqtSlot(str, 'qint64', name='toaster_signaled')
 	def toaster_started(self, devstr: str, max_bytes: int):
-		print(f"Signal signaled: start {devstr}, size {max_bytes}")
+		# print(f"Signal signaled: start {devstr}, size {max_bytes}")
 		bar: QProgressBar = self.parameters[devstr].progress_bar
 		bar.setMinimum(0)
-		bar.setMaximum(max_bytes)
+		# QProgressBar's range is limited to a signed 32-bit int.
+		bar.setMaximum(max(0, min(max_bytes, 2147483647)))
 		bar.setValue(0)
 
 	@pyqtSlot(str, name='toaster_signaled')
 	def toaster_signaled(self, devstr: str):
-		bar: QProgressBar = self.parameters[devstr].progress_bar
-		total: int = self.parameters[devstr].written
+		params = self.parameters[devstr]
+		bar: QProgressBar = params.progress_bar
+		written: int = params.written
+		total = written
+		# Scale byte counts for images larger than the progress bar's
+		# maximum (32 bit INT_MAX), to avoid an overflow
+		bar_max = bar.maximum()
+		if params.size > bar_max > 0:
+			total = min(bar_max, total * bar_max // params.size)
 		bar.setValue(total)
-		print(f"Signal signaled: {total} bytes written on {devstr} in total")
+		# print(f"Signal signaled: {written} bytes written on {devstr} in total")
 
 	@pyqtSlot(str, int, str, name='toaster_finished')
 	def toaster_finished(self, devstring: str, return_code_like_its_1984: int, strerror: str):
