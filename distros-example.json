@@ -1,0 +1,14 @@
+[
+	{
+		"name": "Distro name 1",
+		"file": "/path/to/distro1.iso",
+		"logo": "logo1.png",
+		"description": "Distro description 1 blah blah blah"
+	},
+	{
+		"name": "Distro name 2",
+		"file": "/path/to/distro2.iso",
+		"logo": "logo2.png",
+		"description": "Distro description 2 foo bar baz"
+	}
+]

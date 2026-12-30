@@ -1,19 +1,34 @@
 # Crispy Flash Drive
 
-Bake GNU/Linux distros (or any other iso file) on USB flash drives. A 
+Bake GNU/Linux distros (or any other iso file) on USB flash drives. A
 kind of [Freedom Toaster](https://en.wikipedia.org/wiki/Freedom_Toaster).
 
 ## Installation
 
-Requires Python 3.
+Requires Python 3 and Linux (it uses `sendfile(2)` and QtDBus).
 
-    virtualenv venv
-    source venv/bin/activate
-    python setup.py
+With [uv](https://docs.astral.sh/uv/):
 
-Or, since apparently setup.py doesn't work, install `python-pyqt5`, `python-pysendfile` and `qt5-svg` (Arch Linux package names).
-Or send a pull request with a working setup.py or anything similar, I'd really appreciate that.
+```sh
+uv venv
+source .venv/bin/activate
+uv pip install -r requirements.txt
+```
 
-To run:
+With pip:
 
-    python cris.py
+```sh
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+```
+
+## Usage
+
+```sh
+cris.py [path/to/distros.json]
+```
+
+See `distros-example.json` for an example configuration.
+
+Pass `-k`/`--kiosk` to ignore attempts to close the window.
